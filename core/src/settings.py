@@ -188,27 +188,33 @@ class Settings(BaseSettings):
     environment: Environment = "development"
 
     # Inference: Ollama on metal, OpenAI-compatible /v1 (ADR-003, amended 2026-07-13).
-    # It runs on a TRUSTED INTERNAL HOST — `aria-gb10-2` — not on the dev box, and not
-    # `host.docker.internal` (which is what this said until someone checked). Overridden
-    # by OLLAMA_BASE_URL in compose. `nomic-embed-text` is 768-dim, matching the ADR-002
-    # Neo4j vector index — verified from inside the `gates` container, not assumed.
+    # It runs on a TRUSTED INTERNAL HOST — `aria-gb10.local`, by name on the LAN — not
+    # on the dev box, and not `host.docker.internal` (which is what this said until
+    # someone checked). Overridden by OLLAMA_BASE_URL in compose. `nomic-embed-text`
+    # is 768-dim, matching the ADR-002 Neo4j vector index — verified from inside the
+    # `gates` container, not assumed.
+    #
+    # Until 2026-12-11 this was the Tailscale name `aria-gb10-2`; Tailscale went down
+    # with it and took search with it. The box is going air-gapped, so: LAN only, by
+    # mDNS NAME (Docker's DNS resolves it inside the containers), never an IP literal.
     #
     # NOTE: local `make gates` reaches this host; CI (`ubuntu-latest`) CANNOT, and never
     # will. Nothing on the `make gates` path may call a live endpoint. See ADR-003.
-    ollama_base_url: str = "http://aria-gb10-2:11434/v1"
+    ollama_base_url: str = "http://aria-gb10.local:11434/v1"
     # Phase 4.6a — the build-enforced form of CLAUDE.md NN #5 (no vendor egress of JD
     # content). OPS/SECURITY config, NOT a JD-scoring rule: it changes no JD's score, so
     # it lives here and NOT in `jd_core/rules/` or the HR decision register. The two
     # JD-content network sinks (`jd_bank.llm.client.ChatClient`,
     # `jd_bank.embeddings.client.EmbedClient`) refuse to build against a host not on
     # this list — see `jd_bank.security.egress` and docs/security/egress-audit.md. The
-    # default admits the internal Ollama host (`aria-gb10-2`) plus loopback / the docker
-    # host (a future dev-box Ollama is a permitted INTERNAL case); private/RFC-1918 IP
-    # literals are allowed by the guard directly. Override with the comma-separated env
-    # var ALLOWED_INFERENCE_HOSTS. If the inference host ever moves OFF a trusted
-    # segment this is a FIPPA question (NN #5) — re-decide it, don't just append here.
+    # default admits the internal Ollama host (`aria-gb10.local`) plus loopback / the
+    # docker host (a future dev-box Ollama is a permitted INTERNAL case);
+    # private/RFC-1918 IP literals are allowed by the guard directly. Override with the
+    # comma-separated env var ALLOWED_INFERENCE_HOSTS. If the inference host ever
+    # moves OFF a trusted segment this is a FIPPA question (NN #5) — re-decide it,
+    # don't just append here.
     allowed_inference_hosts: Annotated[list[str], NoDecode] = [
-        "aria-gb10-2",
+        "aria-gb10.local",
         "localhost",
         "127.0.0.1",
         "host.docker.internal",

@@ -366,10 +366,37 @@ def test_the_allowlist_default_is_not_empty() -> None:
     value = str(_env("api")["ALLOWED_INFERENCE_HOSTS"])
 
     assert value.startswith("${ALLOWED_INFERENCE_HOSTS:-")
-    assert "aria-gb10-2" in value, (
+    assert INFERENCE_HOST in value, (
         "the compose default for ALLOWED_INFERENCE_HOSTS must repeat "
         "settings.allowed_inference_hosts, not be empty — an empty allowlist refuses "
         "the very host ADR-003 puts inference on."
+    )
+
+
+#: The inference host, by NAME, on the local network (ADR-003 amendment 2026-12-11).
+#: The box is going air-gapped, so no Tailscale name (`aria-gb10-2` went offline with
+#: Tailscale and took search with it) and no IP literal (DHCP can move it). An mDNS name
+#: is resolved by Docker's DNS from inside the containers — verified from `gates`.
+INFERENCE_HOST = "aria-gb10.local"
+
+
+def test_the_inference_host_is_the_lan_name_everywhere_it_is_defaulted() -> None:
+    """Settings and compose each carry a default for the inference URL and allowlist;
+    when they disagree, whichever one a given process reads silently wins. Pin both to
+    the same LAN host name, and require that the default URL's host is on the default
+    allowlist — otherwise the egress guard refuses the very host we point at."""
+    from urllib.parse import urlparse
+
+    fields = Settings.model_fields
+    url_default = str(fields["ollama_base_url"].default)
+    allow_default = list(fields["allowed_inference_hosts"].default)
+    env = _env("api")
+
+    assert urlparse(url_default).hostname == INFERENCE_HOST
+    assert INFERENCE_HOST in allow_default
+    assert str(env["OLLAMA_BASE_URL"]) == "${OLLAMA_BASE_URL:-" + url_default + "}"
+    assert str(env["ALLOWED_INFERENCE_HOSTS"]) == (
+        "${ALLOWED_INFERENCE_HOSTS:-" + ",".join(allow_default) + "}"
     )
 
 

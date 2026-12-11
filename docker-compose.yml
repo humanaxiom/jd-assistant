@@ -107,11 +107,11 @@ services:
       # 768-dim (ADR-002). So an inference-touching test is NOT blocked by `gates` being
       # self-contained — a constraint that had been deferring work on the strength of an
       # unchecked assumption. See ADR-003.
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://aria-gb10-2:11434/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://aria-gb10.local:11434/v1}
       # NN #5 host allowlist. The default repeats `settings.allowed_inference_hosts`
       # rather than being empty: `${VAR:-}` would deliver an EMPTY allowlist, which
       # refuses the internal Ollama host itself and breaks `make embed`.
-      ALLOWED_INFERENCE_HOSTS: ${ALLOWED_INFERENCE_HOSTS:-aria-gb10-2,localhost,127.0.0.1,host.docker.internal}
+      ALLOWED_INFERENCE_HOSTS: ${ALLOWED_INFERENCE_HOSTS:-aria-gb10.local,localhost,127.0.0.1,host.docker.internal}
       AGENT_MODEL: qwen2.5-coder:14b
       EMBED_MODEL: nomic-embed-text
       MAX_REVIEW_ITERATIONS: "5"
