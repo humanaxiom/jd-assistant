@@ -12,29 +12,25 @@ that is merely out of date.
 
 ---
 
-## ▶ START HERE: state at 2026-11-24
+## ▶ START HERE: state at 2026-12-11
 
-**Three things are in motion:**
-- **HR testers are on the live Bank** (unchanged since 2026-11-20).
-- **The v9 Bank is being fully redrafted** on `aria-gb10-2`, and has been since 2026-11-21.
-  It is a one-shot job that nothing restarts.
-- **A VPFA spinoff is planned**, to be built by a colleague or a second account:
-  [`docs/plans/VPFA-SPINOFF-PLAN.md`](docs/plans/VPFA-SPINOFF-PLAN.md), with a policy/risk
-  brief in [`VPFA-SPINOFF-BRIEF.md`](docs/plans/VPFA-SPINOFF-BRIEF.md). It needs owner
-  decisions D1–D7 before Phase 0.
+**What is in motion:**
+- **HR testers are on the live Bank, which is now the v9 Bank** (switched over 2026-12-11, item 3).
+- **The inference host is `aria-gb10.local`, on the LAN only, by name** (owner, 2026-12-11:
+  "no tailscale … it is going air-gapped … No hardcoded IPs"). ADR-003 amendment 2026-12-11.
+- **A VPFA spinoff** is being built in `sfu-aria/Vpfa-jda` (ruling D8: a full copy minus the dashboards;
+  [`docs/plans/VPFA-SPINOFF-PLAN.md`](docs/plans/VPFA-SPINOFF-PLAN.md) revision 2).
 
-| | checked 2026-11-24 |
+| | checked 2026-12-11 |
 |---|---|
-| `main` | `7430859`, no open PRs |
-| `bank/v9` | `f0b207c` (#228), 60 commits ahead of `main` and 9 behind |
-| **v9 drafting pass** | container `jd-bank-v9-fullpass-v11`, **running with `--resume` since 2026-11-22T14:16:35Z**. 1,625 of 2,260 clusters at 2026-11-24 18:37Z, 0 failed rewrites or audits **in the Bank**, ~150 s per cluster, so it should finish around **2026-11-25 20:00 UTC**. Progress: `docker logs jd-bank-v9-fullpass-v11 2>&1 \| grep 'clusters \|' \| tail -1`. Start times and interruptions: `docs/canonical/v11-fullpass-2026-11-20.log` in the v9 checkout |
-| inference host | `aria-gb10-2`, Ollama 0.21.2, `gpt-oss:120b` at a **32,768** window and fully in GPU memory. Both were wrong until 2026-11-21 and both fail silently; check `/api/ps` before any model work (trap below) |
-| live Bank | `C:\repos\JD-Assistant`, compose project `jd-bank`, ports 25xxx, **CAS on**. Deployed with `launch.ps1` after #224; the running API serves the merged code |
-| parser | `jd_segmenter_v8` on `main` (`grep '^PARSER_VERSION' core/src/jd_core/parser/segmenter.py`) |
-| `make smoke` on deployed `main` | **GREEN, 40 passed, 1 skipped** (the skip is the query-reading check, off by design). Shipping is open |
-| testers | sign in with SFU CAS and get the **author** role: search, read, draft, export, download the CRF. **Submit** persists a draft that cannot be deleted |
+| `main` | `ea82174` (#234), after #233 brought `bank/v9` in |
+| inference host | `aria-gb10.local`, Ollama 0.40.21, `gpt-oss:120b` at a **32,768** window and fully in GPU memory (`size_vram == size`). Check `/api/ps` before any model work. ⚠ If containers time out while the host machine reaches it, look for a Docker network overlapping `192.168.0.0/20` (ADR-003 amendment) |
+| live Bank | `C:\repos\JD-Assistant`, compose project `jd-bank`, ports 25xxx, **CAS on**. v9 content: 2,260 roles, 14,522 parsed documents. Launched with `launch.ps1` from `main` |
+| parser | `jd_segmenter_v11` on `main` |
+| `make smoke` on deployed `main` | **GREEN, 44 passed, 2 skipped**. Shipping is open |
+| testers | sign in with SFU CAS and get the **author** role: search, read, draft, export, download the CRF. **Submit** persists a draft that cannot be deleted. The 8 users and 15 grants were carried across the switchover |
 | feedback | the "Report a problem with this page" link in every footer (`FEEDBACK_EMAIL`, set in `.env`) |
-| backup before testing | `C:\repos\jd-bank-backups\harness-20261119-pre-uat.dump` (+ `.sha256`, `.fingerprint.txt`), a full `-Fc` dump; restore rehearsed into an empty database |
+| backup before the switchover | `C:\repos\jd-bank-backups\live-pre-v9-swap-20261211T2127Z.dump` (full `-Fc`, + `.fingerprint.txt`). The pre-UAT dump `harness-20261119-pre-uat.dump` is older |
 
 ### What shipped on 2026-11-20
 
@@ -47,8 +43,8 @@ that is merely out of date.
 | #223 | **Position-number search** (`61`, `00000061`, `Pos 61`) in the Library and the Builder (HR-339) |
 | #224 | Review queue: 100 per page, title filter, "N archive files" instead of raw ids, scores to one decimal |
 
-**HR register:** the next free id is **HR-342**. HR-340 (#227) and HR-341 (#228) are on
-`bank/v9`; `main` tops out at HR-339. Re-check before you take one:
+**HR register:** the next free id is **HR-342**. HR-340 (#227) and HR-341 (#228) reached
+`main` with #233. Re-check before you take one:
 `grep -oE '^  - id: HR-[0-9]+' core/src/jd_core/rules/decision_register.yaml | sort -t- -k2 -n | tail -1`,
 on `main` **and** on `origin/bank/v9`.
 
@@ -70,43 +66,26 @@ on `main` **and** on `origin/bank/v9`.
      `.80:25800` (NETWORK-SETUP §6), which answers again. Verify from a genuinely external
      network **and** in the app log; the gateway does not hairpin;
    - the network posture for the data-centre boxes ([`docs/NETWORK-SETUP.md`](docs/NETWORK-SETUP.md)).
-3. **The v9 Bank: finish the pass, then ship it.** It is a separate Bank: checkout
-   `C:\repos\JD-Assistant-v9`, branch `bank/v9`, project `jd-bank-v9`, ports 26xxx, parser
-   **v11**, prompt **v5**, P6 failure reasons, and the HR-341 context-window guard. #226,
-   #227 and #228 are merged into `bank/v9`. The `dev-anonymous` role was let go with the
-   rebuild (owner, 2026-11-20); its record is in
-   `C:\repos\jd-bank-backups\v9-pre-v11-rebuild-2026-11-20.dump`.
+3. **The v9 Bank: DONE. It became the live Bank on 2026-12-11** (#233 + #234; owner: "published
+   JDs can go"). Steps taken:
+   - fresh backups first, in `C:\repos\jd-bank-backups\`: `live-pre-v9-swap-20261211T2127Z.dump`
+     (full `-Fc`) + `.fingerprint.txt`, and `live-users-roles-20261211T2127Z.sql`;
+   - the full v9 dump `v9-for-swap-20261211T2127Z.dump`, restored into an **empty** live
+     database. Counts and the audit fingerprint matched v9 exactly (2,260 roles, 2,635 chained
+     rows, `b2b57e78…`), and so did the per-table row counts;
+   - the 8 users and 15 grants re-inserted;
+   - v9's Neo4j loaded from `v9-neo4j-20261211\neo4j.dump` (14,412 documents, 2,252 roles,
+     all three vector indexes online);
+   - `launch.ps1` from `main`;
+   - live `make smoke` **44 passed, 2 skipped**;
+   - CAS redirects on 127.0.0.1 and on 192.168.1.80.
 
-   **Done 2026-11-20/21:** wiped and rebuilt v9 at parser v11, up to clustering, following
-   `docs/plans/PARSER-V9-LISTS-AND-CAPS.md` §10. The artefacts are on `bank/v9` at
-   `55b1c8a`. ⚠ `make near-dup` needs `JD_ARCHIVE_PATH=C:/repos/hris/fixtures/SFU_JDs`; without it
-   it writes 0 edges and exits 0. The runbook says so now.
-
-   **Next, in order:**
-   1. **Let the pass finish.** If it dies (exit code 255 means the box rebooted):
-      - read its last checkpoint line;
-      - check the Bank (`select count(*) from canonical_jds`);
-      - check `/api/ps` (window ≥ 32,768 **and** `size_vram == size`);
-      - from the v9 checkout:
-        `docker rm jd-bank-v9-fullpass-v11 && docker compose run -d --name jd-bank-v9-fullpass-v11 canonical python -u -m src.jd_bank.canonical --resume`.
-
-      `--resume` is right here, because this Bank held no prose before this pass. Record
-      every restart in `docs/canonical/v11-fullpass-2026-11-20.log`.
-   2. **Check the Bank, not the progress line.** Count drafts whose `change_log` has
-      `pipeline.rewrite_failed = true`, `audit_failed = true` or `rewrite_error` set. Look at
-      the empty ones: 7 at 1,625, all from source files the parser could not read
-      ("Untitled Position").
-   3. Run `make embed-roles`, `make bank-audit` and `make smoke`, **on v9**. Commit the
-      pass's `docs/canonical/summary.json` and its log on `bank/v9`.
-   4. Merge `main` into `bank/v9`, then run the duplicate-id check and
-      `make register-check`.
-   5. Ship through ordinary PRs (V4). Migration 0008 locks the live `parsed_jds` for about
-      10 s, and the live Bank then needs its own re-parse and producer pass, scheduled
-      outside tester hours, **after** the `/api/ps` check.
+   The v9 stack (`jd-bank-v9`, `C:\repos\JD-Assistant-v9`) is now only a source. Keep it
+   until the owner says otherwise.
 4. **Optional follow-ups from the v9 work.** None is started.
    - **Register the rewrite client's request timeout and stop the SDK's hidden retries.**
      Today the SDK's 600 s default and up to nine attempts are unregistered. That is how a
-     CPU-bound host produced 80 minutes of nothing with no error. Core PR into `bank/v9`;
+     CPU-bound host produced 80 minutes of nothing with no error. Core PR into `main`;
      the next free id is HR-342.
    - **Make `make near-dup` fail when it signs nothing.** The same silent-zero class as
      the archive-path bug.

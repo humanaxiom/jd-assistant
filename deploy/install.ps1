@@ -419,7 +419,7 @@ if ($ProjectName -ne $Target.DefaultProject) {
 }
 
 Write-Host "`n  Note:" -ForegroundColor Cyan
-Write-Info '  Ollama is NOT part of this bundle — it runs on aria-gb10-2 over the internal'
+Write-Info '  Ollama is NOT part of this bundle — it runs on aria-gb10.local over the internal'
 Write-Info '  network. The app, the dashboards and the funnel do not need it; `make embed`'
 Write-Info '  and the LLM jobs do.'
 Write-Host ''

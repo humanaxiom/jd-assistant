@@ -101,12 +101,12 @@ for target in https://download.docker.com https://huggingface.co https://pypi.or
   fi
 done
 
-section 'Reachability of the CURRENT inference host (aria-gb10-2, ADR-003)'
-# If this box can reach aria-gb10-2, a staged migration is possible: stand vLLM up here
+section 'Reachability of the CURRENT inference host (aria-gb10.local, ADR-003)'
+# If this box can reach aria-gb10.local, a staged migration is possible: stand vLLM up here
 # while the existing Ollama endpoint keeps serving, and cut over once vectors match.
 if have curl; then
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 http://aria-gb10-2:11434/v1/models 2>&1)
-  echo "http://aria-gb10-2:11434/v1/models -> HTTP ${code:-unreachable}"
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 http://aria-gb10.local:11434/v1/models 2>&1)
+  echo "http://aria-gb10.local:11434/v1/models -> HTTP ${code:-unreachable}"
 else echo '(absent: curl)'; fi
 
 section 'Is anything already serving here?'
