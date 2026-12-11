@@ -242,7 +242,7 @@ Runbook: [`deploy/README.md`](deploy/README.md).
 5. SELF-HOSTED INFERENCE ONLY: all inference runs on Ollama on infrastructure **we control**.
    **No third-party or cloud LLM API, ever — no vendor egress of JD content.** That is the
    real invariant; the older wording ("JD content never leaves this machine") is now
-   **false in the letter**: Ollama runs on `aria-gb10-2`, a trusted internal host, so JD text
+   **false in the letter**: Ollama runs on `aria-gb10.local` (LAN only, by name — ADR-003 amendment 2026-12-11), a trusted internal host, so JD text
    **does** cross a private network to be embedded (Phase 3.2 onward). See ADR-003 for the
    topology and the trust assumption. **If the inference host ever moves off a trusted
    segment, this becomes a FIPPA question and must be re-decided, not silently carried.**
@@ -257,7 +257,7 @@ Runbook: [`deploy/README.md`](deploy/README.md).
    NO host Python/venv/pip/pre-commit. `make gates` runs the FULL suite (incl. integration
    via testcontainers) in the one-shot `gates` compose service — self-contained, CI-identical.
    Testing is non-negotiable and has no host fallback. The one exception is **Ollama**, which
-   runs on metal — on `aria-gb10-2`, **not** on the dev box. The `gates` container **can** reach
+   runs on metal — on `aria-gb10.local`, **not** on the dev box. The `gates` container **can** reach
    it (verified: `nomic-embed-text`, 768-dim, from inside `gates`), so an inference-touching
    test is NOT blocked by the container being self-contained. See DEVELOPER_GUIDE_1.md.
 

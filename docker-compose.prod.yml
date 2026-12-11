@@ -60,8 +60,8 @@ x-app-env: &app_env
   NEO4J_PASSWORD: ${NEO4J_PASSWORD:?set NEO4J_PASSWORD to a real one — the default in the dev file is committed to git}
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
   # ── Inference (NN #5) ───────────────────────────────────────────────────────────
-  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://aria-gb10-2:11434/v1}
-  ALLOWED_INFERENCE_HOSTS: ${ALLOWED_INFERENCE_HOSTS:-aria-gb10-2}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://aria-gb10.local:11434/v1}
+  ALLOWED_INFERENCE_HOSTS: ${ALLOWED_INFERENCE_HOSTS:-aria-gb10.local}
   AGENT_MODEL: ${AGENT_MODEL:-qwen2.5-coder:14b}
   EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
   MAX_REVIEW_ITERATIONS: ${MAX_REVIEW_ITERATIONS:-5}

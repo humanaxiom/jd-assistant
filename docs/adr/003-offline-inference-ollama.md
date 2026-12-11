@@ -91,3 +91,39 @@ segment.** These are SFU HR records, so **FIPPA applies**. If the inference host
 trusted segment — or if the link stops being private — this is a **compliance decision to be
 re-taken, not a config value to be edited.** Transport is currently plain HTTP on the internal
 network; TLS is a question the moment that stops being true.
+
+## Amendment — 2026-12-11: the LAN name `aria-gb10.local`, not Tailscale, and never an IP
+
+**Owner's ruling (2026-12-11): "no tailscale. use local network only. it is going air-gapped
+after all. No hardcoded IPs either."**
+
+### What happened
+`aria-gb10-2` was the host's **Tailscale** name. Around 2026-12-06 the host's Tailscale went
+offline and stayed down. The host itself was up and answering on the LAN as
+`aria-gb10.local`. Every search, embedding and rewrite call failed to connect, and `make smoke`
+went red on all five inference-dependent tests (2026-12-10).
+
+### Decision
+- The default inference URL is `http://aria-gb10.local:11434/v1` and the default allowlist
+  names `aria-gb10.local`. The settings defaults, both compose files and `.env.example` hold
+  the same value, and `test_the_inference_host_is_the_lan_name_everywhere_it_is_defaulted`
+  keeps them in step.
+- **By name only.** An IP literal would pass the egress guard (it allows private
+  addresses), but DHCP can move the host. Do not write one into config.
+- Docker Desktop's DNS resolves the mDNS `.local` name inside the containers. Verified from
+  `gates`: a 768-dim `nomic-embed-text` embedding came back.
+
+### The trap this exposed
+A Docker bridge network that claims `192.168.0.0/20` captures the LAN (`192.168.1.x`) for every
+container on the box. The host still resolves, but the connection times out. On 2026-12-11 that
+network was `infra_default`, from a stopped, unrelated project; it was removed. **If the
+containers time out on `aria-gb10.local` while the host machine reaches it, check
+`docker network inspect` for a subnet overlapping the LAN before anything else.**
+
+### Still open
+On an air-gapped **Linux** Docker host, containers may NOT resolve mDNS names. Docker's embedded
+DNS does not use the host's nss-mdns. Verify that on the target box before the move. The fix is
+DNS on the LAN, not an IP literal.
+
+The data boundary above is unchanged: the same trusted internal host, now reached only over the
+local network.
