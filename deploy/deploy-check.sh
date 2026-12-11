@@ -119,6 +119,20 @@ else
     bad 'core/.dockerignore missing — every lint/test run will bust the image layer cache'
 fi
 
+step 'No script reaches the retired Tailscale inference host'
+# ADR-003 amendment 2026-12-11: inference is `aria-gb10.local`, LAN only, by name. The
+# Tailscale name `aria-gb10-2` went offline and took search with it; #234 moved the
+# defaults, and launch.ps1 kept probing the old name anyway. A URL to it in an operator
+# script is a check that reports the wrong host. Prose and dated records may name it.
+stale=$(grep -nE 'https?://aria-gb10-2' launch.ps1 build.ps1 teardown.ps1 quickstart.ps1 \
+    deploy/*.ps1 deploy/*.sh deploy/rtx/*.sh Makefile 2>/dev/null || true)
+if [ -n "$stale" ]; then
+    bad "a script still calls the retired host aria-gb10-2:"
+    printf '%s\n' "$stale" | sed 's/^/         /'
+else
+    ok 'no script calls the retired host'
+fi
+
 step 'Result'
 if [ "$fail" -ne 0 ]; then
     printf '  DEPLOY-CHECK FAILED — this repo is not currently safe to bundle.\n\n'

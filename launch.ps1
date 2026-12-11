@@ -18,7 +18,7 @@
     those are `profiles: ["tools"]` one-shot runners that exist to run a job and exit
     (`make gates`, `make ingest`, ...). Starting them would be wrong, not thorough.
 
-    WHAT IT WILL NEVER START: Ollama. Inference runs on metal on `aria-gb10-2`, a trusted
+    WHAT IT WILL NEVER START: Ollama. Inference runs on metal on `aria-gb10.local`, a trusted
     internal host (ADR-003, non-negotiable #5) — not on this box and not in Docker. The
     script only reports whether it is reachable, so an embed/LLM job fails fast and
     honestly rather than looking mysteriously broken.
@@ -306,7 +306,13 @@ if ($canonicalCount) {
 
 # Ollama lives outside this stack, on metal, on a trusted internal host. Report only.
 Write-Host "`n  Inference host:" -ForegroundColor Cyan
-$ollama = if ($env:OLLAMA_BASE_URL) { $env:OLLAMA_BASE_URL } else { 'http://aria-gb10-2:11434/v1' }
+# Ask the RUNNING api container which host it uses (as the CAS check below does), so
+# this report cannot drift from compose/settings again: it probed the retired Tailscale
+# name `aria-gb10-2` for a day after the defaults moved to `aria-gb10.local` (ADR-003
+# amendment 2026-12-11) and warned "NOT reachable" while the app was fine.
+$ollama = (& docker compose exec -T api printenv OLLAMA_BASE_URL 2>$null | Select-Object -First 1)
+if (-not $ollama) { $ollama = 'http://aria-gb10.local:11434/v1' }
+$ollama = "$ollama".Trim()
 try {
     $tags = $ollama -replace '/v1/?$', '/api/tags'
     $null = Invoke-WebRequest -Uri $tags -TimeoutSec 4 -UseBasicParsing

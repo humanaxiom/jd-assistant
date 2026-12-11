@@ -19,7 +19,7 @@
       postgres.dump  `pg_dump -Fc` of `harness` — the whole relational Bank.
       neo4j.dump     `neo4j-admin database dump` of `neo4j` — the vector store. Neo4j is
                      a DERIVED index and could be rebuilt with `make embed` /
-                     `make embed-roles`, but that costs GPU hours on aria-gb10-2.
+                     `make embed-roles`, but that costs GPU hours on aria-gb10.local.
                      Shipping it makes the target useful the moment it boots.
       MANIFEST.txt   Image ids, row counts and SHA-256 of every artifact, so the target
                      can prove it installed what we cut.
@@ -29,7 +29,7 @@
       copy the repo to the target alongside this bundle. That is also why a CODE change
       does not require re-cutting the bundle: only a dependency or Dockerfile change does.
 
-      Ollama. It runs on metal on `aria-gb10-2` (ADR-003, non-negotiable #5), reachable
+      Ollama. It runs on metal on `aria-gb10.local` (ADR-003, non-negotiable #5), reachable
       over the internal network. Nothing here bundles a model.
 
 .PARAMETER OutDir
@@ -250,5 +250,5 @@ Write-Info '  1. Copy the REPO and this bundle directory to the target box.'
 Write-Info '  2. On the target:  .\deploy\install.ps1 -BundleDir <bundle>'
 Write-Info ''
 Write-Info '  The target needs no internet. It does need the internal network if you'
-Write-Info '  want `make embed` or LLM jobs (Ollama on aria-gb10-2).'
+Write-Info '  want `make embed` or LLM jobs (Ollama on aria-gb10.local).'
 Write-Host ''
