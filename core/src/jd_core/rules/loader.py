@@ -1751,6 +1751,10 @@ class Rewrite(_RuleFile):
     #: producer pass runs (HR-341). Checked by a probe, never assumed: on 2026-11-21 the
     #: host silently cut every prompt at 4,096.
     min_context_tokens: int = Field(gt=0)
+    #: How long ONE producer-pass chat request (rewrite or audit) may wait for the reply
+    #: before it counts as failed (HR-342). Read, write and pool; the connect timeout
+    #: stays the client's own 5 s. NOT the interactive limit (HR-199), which is shorter.
+    request_timeout_seconds: float = Field(gt=0.0)
     #: How many times an INVALID-JSON / schema-mismatch response is re-requested with a
     #: terse repair nudge before :class:`LLMOutputInvalidError` (HR-179). Transient
     #: network/5xx retries are separate and fixed in the client.

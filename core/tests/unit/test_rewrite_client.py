@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from openai import BadRequestError
+from openai import BadRequestError, Timeout
 
 from src.jd_bank.llm.client import (
     ChatBadRequestError,
@@ -154,6 +154,45 @@ async def test_the_model_comes_from_the_rulebook_not_settings(
 
     assert create.call_args.kwargs["model"] == jd_bank_model
     assert create.call_args.kwargs["model"] != harness_model
+
+
+# --- the request timeout is the rulebook's, and the SDK never retries (HR-342) ---
+
+
+def test_the_request_timeout_comes_from_the_rulebook() -> None:
+    """``rewrite.request_timeout_seconds`` (HR-342) is the read timeout of the client
+    the producer pass builds — not the SDK's own 600 s default. Driven to a value no
+    default could produce, so the test only passes if the client reads the rulebook.
+
+    MEASURED 2026-11-21: with the host on CPU, every request sat the SDK's full 600 s,
+    and the v11 pass produced nothing for 80 minutes with no error raised."""
+    rules = get_rules()
+    retuned = rules.model_copy(
+        update={
+            "rewrite": rules.rewrite.model_copy(
+                update={"request_timeout_seconds": 123.0}
+            )
+        }
+    )
+
+    client = ChatClient(rules=retuned)
+
+    timeout = client._client.timeout
+    assert isinstance(timeout, Timeout)
+    assert timeout.read == 123.0
+    assert timeout.write == 123.0
+    assert timeout.pool == 123.0
+    # A refused or unroutable host must still fail in seconds, as it did before.
+    assert timeout.connect == 5.0
+
+
+def test_the_sdk_never_retries_behind_the_clients_own_retry_loop() -> None:
+    """One retry layer, the client's own (``_create``). The SDK's default of two hidden
+    retries multiplied it: three attempts each of three SDK attempts is nine requests,
+    each allowed the full timeout, before one rewrite reported anything."""
+    client = ChatClient(rules=get_rules())
+
+    assert client._client.max_retries == 0
 
 
 # --- retry policy: transient retried, a 400 never is ----------------------------

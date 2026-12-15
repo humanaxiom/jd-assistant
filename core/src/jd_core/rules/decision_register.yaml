@@ -10578,6 +10578,45 @@ decisions:
       live smoke `test_the_inference_host_holds_a_full_rewrite_window`.
     status: open
 
+  - id: HR-342
+    question: >-
+      How long may one request to the writing model, during the background pass that
+      drafts and checks job descriptions, wait for a reply before it counts as failed?
+    config:
+      file: rewrite.yaml
+      path: rewrite.request_timeout_seconds
+    current_default: 300.0
+    provenance: our_invention
+    tier: technical
+    why_it_matters: >-
+      MEASURED 2026-11-21: with the model running on the host's CPU instead of its GPU,
+      every request waited the client library's full 600 seconds, and the library
+      quietly retried twice inside each of the client's own three attempts, so one draft
+      could wait nine times 600 seconds. The pass produced nothing for 80 minutes and
+      raised no error. On a healthy host (the same log: ~930 tokens/s reading the
+      prompt, ~44 tokens/s writing) the longest request, a p99 prompt (~8k tokens, ~9 s)
+      plus a reply that runs to the full `max_tokens` (HR-178, 8,192, ~186 s), is about
+      195 seconds; 300 is about 1.5 times that, with room for the model to load on the
+      first request. The library's hidden retries are switched off with it: the
+      client's own retry loop is the only one. Connecting stays capped at 5 seconds, so
+      a host that refuses the connection still fails at once. The Builder's assistant
+      keeps its own, shorter limit (HR-199); the audit and query-reading clients use
+      this value too, and query reading is also cut short by its own limit.
+    impact_if_changed: >-
+      Does NOT move `rules_version`; decides no JD's content or score, only how long a
+      stalled request is waited on. When every attempt times out, the rewrite fails: the
+      cluster's draft is refreshed with the deterministic merge and recorded as a
+      rewrite failure, REPLACING any prose an earlier pass wrote (the no-downgrade guard
+      covers `--no-llm` runs only). Too low therefore throws away long but healthy
+      rewrites; too high lets a crawling host hold the pass longer before anything is
+      reported. Either way a pass on a CPU-bound host fails clusters rather than
+      stalling: about three times this value per cluster (15 minutes at 300) where it
+      was about 90 minutes. A request the client gives up on may keep running on the
+      shared host. Pinned by `test_rewrite_client.py` (the client's timeout is the
+      rulebook's, connect stays 5 s, and the SDK never retries) and by the live smoke
+      `test_the_inference_host_holds_a_full_rewrite_window`.
+    status: open
+
 trivial:
   # ── The APSA export form (Track J4): HR's own wording, pinned by HR-258. ──
   - config: {file: apsa_form.yaml, path: apsa_form.banner}

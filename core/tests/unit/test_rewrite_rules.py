@@ -34,6 +34,7 @@ _KNOBS = (
     "max_tokens",
     "max_retries",
     "min_context_tokens",
+    "request_timeout_seconds",
     "prompt_version",
     "anti_fabrication_enabled",
     "skill_grounding_policy",
@@ -73,6 +74,9 @@ def test_the_provisional_defaults_are_what_the_yaml_ships(rules: Rules) -> None:
     assert r.temperature == 0.0
     assert r.max_tokens == 8192  # HR-178, measured on the 2026-10-21 second pilot
     assert r.max_retries == 1
+    # HR-342: ~1.5x the measured worst healthy request (8,192 tokens at ~44 tok/s plus
+    # a p99 prompt at ~930 tok/s prefill is ~195 s).
+    assert r.request_timeout_seconds == 300.0
     # v2 since CUPE Phase D: v1 inlined SFU's JDFN duty count and summary band as prompt
     # TEXT, which on a CUPE draft asks for 3–5 duties against a twelve-slot form. v1 is
     # kept on disk unedited — every draft in the archive carries its stamp.

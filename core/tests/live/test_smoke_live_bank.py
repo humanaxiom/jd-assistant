@@ -2125,11 +2125,25 @@ async def test_the_inference_host_holds_a_full_rewrite_window() -> None:
 
     rules = get_rules()
     client = ChatClient(rules=rules)
+    # HR-342: the client the producer builds waits the rulebook's time for a reply and
+    # never retries behind its own loop. On 2026-11-21 it waited the SDK's 600 s, nine
+    # times over, and a pass produced nothing for 80 minutes.
+    from openai import Timeout
+
+    sdk = client._client
+    assert isinstance(sdk.timeout, Timeout)
+    assert sdk.timeout.read == rules.rewrite.request_timeout_seconds
+    assert sdk.timeout.connect == 5.0
+    assert sdk.max_retries == 0
     try:
         window = await client.assert_context_window(rules.rewrite.min_context_tokens)
     finally:
         await client.close()
-    print(f"\n  {client.model}: served with a {window}-token context window")
+    bound = rules.rewrite.request_timeout_seconds
+    print(
+        f"\n  {client.model}: served with a {window}-token context window; "
+        f"requests bounded at {bound:g} s, no SDK retries"
+    )
 
 
 # ── QUERY UNDERSTANDING (Track I3) — the LLM read of a search, through the routes ──

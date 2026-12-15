@@ -73,6 +73,19 @@ max_tokens: 8192
 # not inference); a smaller window, or none readable, refuses the pass.
 min_context_tokens: 32768
 
+# How long ONE chat request from a producer pass (rewrite and audit) may wait for the
+# model's reply before it counts as failed. HR-342. Connecting stays capped at 5 s, so a
+# refused host still fails at once; this bounds a host that ACCEPTS and then crawls.
+# MEASURED 2026-11-21 (v11 pass log): healthy host, gpt-oss:120b fully on GPU,
+# ~930 tok/s prefill and ~44 tok/s generation. The longest healthy request is a p99
+# prompt (~8k tokens, ~9 s) plus a reply that runs to max_tokens (8,192, ~186 s):
+# ~195 s. 300 s is ~1.5x that, with room for a model load on the first request.
+# Before this the SDK default applied (600 s, plus two hidden SDK retries inside each of
+# the client's own three attempts): with the model on CPU every request sat the full
+# 600 s and the pass produced nothing for 80 minutes, with no error raised.
+# The interactive assist has its own, shorter limit (interactive_timeout_seconds).
+request_timeout_seconds: 300.0
+
 # How many times an INVALID-JSON / schema-mismatch response is re-requested with a terse
 # repair nudge before raising LLMOutputInvalidError. Transient network/5xx retries are
 # SEPARATE (fixed in the client, never a 400). HR-179.
