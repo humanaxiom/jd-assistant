@@ -43,8 +43,9 @@ that is merely out of date.
 | #223 | **Position-number search** (`61`, `00000061`, `Pos 61`) in the Library and the Builder (HR-339) |
 | #224 | Review queue: 100 per page, title filter, "N archive files" instead of raw ids, scores to one decimal |
 
-**HR register:** the next free id is **HR-344** once the HR-342 PR (the producer's chat
-request timeout) and the HR-343 PR (the GPU placement guard, stacked on it) merge. HR-340 (#227) and HR-341 (#228) reached `main` with #233.
+**HR register:** the next free id is **HR-344** once the HR-343 PR (the GPU placement
+guard) merges. HR-342 (#237) is on `main`; HR-340 (#227) and HR-341 (#228) reached `main`
+with #233.
 Re-check before you take one:
 `grep -oE '^  - id: HR-[0-9]+' core/src/jd_core/rules/decision_register.yaml | sort -t- -k2 -n | tail -1`,
 on `main` **and** on `origin/bank/v9`.
@@ -84,7 +85,7 @@ on `main` **and** on `origin/bank/v9`.
    The v9 stack (`jd-bank-v9`, `C:\repos\JD-Assistant-v9`) is now only a source. Keep it
    until the owner says otherwise.
 4. **Optional follow-ups from the v9 work.**
-   - **DONE in the HR-342 PR:** the chat request timeout is `rewrite.request_timeout_seconds`
+   - **DONE in #237 (HR-342):** the chat request timeout is `rewrite.request_timeout_seconds`
      (300 s, measured) and the SDK's hidden retries are off. Worst case per cluster went
      from ~90 minutes to ~15.
    - **DONE in the HR-343 PR:** the producer refuses a pass unless the chat model is
