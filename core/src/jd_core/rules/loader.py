@@ -1755,6 +1755,9 @@ class Rewrite(_RuleFile):
     #: before it counts as failed (HR-342). Read, write and pool; the connect timeout
     #: stays the client's own 5 s. NOT the interactive limit (HR-199), which is shorter.
     request_timeout_seconds: float = Field(gt=0.0)
+    #: The smallest share of the chat model (``size_vram / size`` from Ollama's
+    #: ``/api/ps``) that must be in GPU memory before a producer pass runs (HR-343).
+    min_vram_fraction: float = Field(gt=0.0, le=1.0)
     #: How many times an INVALID-JSON / schema-mismatch response is re-requested with a
     #: terse repair nudge before :class:`LLMOutputInvalidError` (HR-179). Transient
     #: network/5xx retries are separate and fixed in the client.

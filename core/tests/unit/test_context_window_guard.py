@@ -25,7 +25,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src.jd_bank.canonical.__main__ import _check_context_windows
+from src.jd_bank.canonical.__main__ import _check_inference_host
 from src.jd_bank.llm.client import (
     ChatClient,
     ContextWindowTooSmallError,
@@ -36,6 +36,14 @@ from src.jd_core.models.parsed_jd import SFUJobDescription
 from src.jd_core.rules import Rules, get_rules
 
 _MODEL = "gpt-oss:120b"
+#: A healthy loaded entry: a big enough window AND wholly in GPU memory (HR-343), so the
+#: pass-level check, which asks both questions, passes on it.
+_ON_GPU: dict[str, Any] = {
+    "name": _MODEL,
+    "context_length": 32768,
+    "size": 65_000_000_000,
+    "size_vram": 65_000_000_000,
+}
 
 
 def _fake_openai(create: AsyncMock) -> SimpleNamespace:
@@ -177,14 +185,14 @@ def test_the_native_api_root_is_the_openai_base_without_v1() -> None:
 @pytest.mark.asyncio
 async def test_a_pass_checks_the_rewrite_model_once_when_the_audit_shares_it() -> None:
     rules = get_rules()
-    rewrite_ps = _ps([{"name": _MODEL, "context_length": 32768}])
-    audit_ps = _ps([{"name": _MODEL, "context_length": 32768}])
+    rewrite_ps = _ps([_ON_GPU], [_ON_GPU])
+    audit_ps = _ps([_ON_GPU], [_ON_GPU])
     rewrite, _ = _client(rewrite_ps)
     audit, _ = _client(audit_ps)
 
-    await _check_context_windows(rewrite, audit, rules)
+    await _check_inference_host(rewrite, audit, rules)
 
-    assert rewrite_ps.await_count == 1
+    assert rewrite_ps.await_count == 2  # its window, then its GPU placement (HR-343)
     assert audit_ps.await_count == 0  # same model, same loaded runner
 
 
@@ -193,18 +201,18 @@ async def test_a_pass_checks_a_different_audit_model_too() -> None:
     """A separately-loaded model has its own window: the audit's small window must
     not hide behind the rewrite's big one."""
     rules: Rules = get_rules()
-    rewrite, _ = _client(_ps([{"name": _MODEL, "context_length": 32768}]))
+    rewrite, _ = _client(_ps([_ON_GPU], [_ON_GPU]))
     audit, _ = _client(
         _ps([{"name": "gpt-oss:20b", "context_length": 4096}]), model="gpt-oss:20b"
     )
 
     with pytest.raises(ContextWindowTooSmallError):
-        await _check_context_windows(rewrite, audit, rules)
+        await _check_inference_host(rewrite, audit, rules)
 
 
 @pytest.mark.asyncio
 async def test_a_no_llm_pass_checks_nothing() -> None:
-    await _check_context_windows(None, None, get_rules())  # no client, no call
+    await _check_inference_host(None, None, get_rules())  # no client, no call
 
 
 # --- per call: a length stop says so ------------------------------------------------

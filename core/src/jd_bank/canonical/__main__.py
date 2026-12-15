@@ -48,7 +48,7 @@ from src.jd_bank.canonical.runner import (
     UnknownClusterIdsError,
     run_canonical_producer,
 )
-from src.jd_bank.llm.client import ChatClient, ContextWindowTooSmallError
+from src.jd_bank.llm.client import ChatClient, InferenceHostUnfitError
 from src.jd_core.rules import Rules, get_rules
 from src.settings import get_settings
 
@@ -315,20 +315,25 @@ def _build_clients(
     return rewrite_client, audit_client
 
 
-async def _check_context_windows(
+async def _check_inference_host(
     rewrite_client: ChatClient | None,
     audit_client: ChatClient | None,
     rules: Rules,
 ) -> None:
-    """Prove the host holds ``rewrite.min_context_tokens`` for every model this pass
-    calls (HR-341) — once per distinct model, since one loaded model has one window.
-    ``--no-llm`` (no clients) checks nothing. Raises
-    :class:`~src.jd_bank.llm.client.ContextWindowTooSmallError`."""
+    """Prove the host is fit for this pass, for every model it calls, once per distinct
+    model (one loaded model has one window and one placement):
+
+    * it holds ``rewrite.min_context_tokens`` of context (HR-341), and
+    * at least ``rewrite.min_vram_fraction`` of the model is in GPU memory (HR-343).
+
+    ``--no-llm`` (no clients) checks nothing. Raises a subclass of
+    :class:`~src.jd_bank.llm.client.InferenceHostUnfitError`."""
     checked: set[str] = set()
     for client in (rewrite_client, audit_client):
         if client is None or client.model in checked:
             continue
         await client.assert_context_window(rules.rewrite.min_context_tokens)
+        await client.assert_on_gpu(rules.rewrite.min_vram_fraction)
         checked.add(client.model)
 
 
@@ -338,11 +343,12 @@ async def _run(args: argparse.Namespace) -> CanonicalProducerResult:
     rewrite_client, audit_client = _build_clients(rules, no_llm=args.no_llm)
 
     async def _checkpoint_check() -> None:
-        await _check_context_windows(rewrite_client, audit_client, rules)
+        await _check_inference_host(rewrite_client, audit_client, rules)
 
     try:
-        # BEFORE any database work: a host that truncates prompts refuses the pass
-        # outright rather than spending ~44 GPU hours on drafts that look normal.
+        # BEFORE any database work: a host that truncates prompts (HR-341) or runs the
+        # model on CPU (HR-343) refuses the pass outright, rather than spending ~44 GPU
+        # hours on drafts that look normal or failing every cluster's rewrite.
         await _checkpoint_check()
     except BaseException:
         for client in (rewrite_client, audit_client):
@@ -443,7 +449,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         result = asyncio.run(_run(args))
-    except ContextWindowTooSmallError as exc:
+    except InferenceHostUnfitError as exc:
         print(f"❌ {exc}", file=sys.stderr)
         return 2
     except UnknownClusterIdsError as exc:
