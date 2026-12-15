@@ -47,7 +47,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final, TypeVar
 
 import httpx
-from openai import AsyncOpenAI, BadRequestError, Omit, omit
+from openai import AsyncOpenAI, BadRequestError, Omit, Timeout, omit
 from openai.types import ReasoningEffort
 from openai.types.chat import ChatCompletion, ChatCompletionMessageParam
 from openai.types.shared_params import (
@@ -64,6 +64,10 @@ from src.settings import get_settings
 #: a permanent property of the request and is never retried (mirrors the embed client).
 _MAX_ATTEMPTS: Final[int] = 3
 _BACKOFF_SECONDS: Final[float] = 1.0
+
+#: How long opening a connection may take — the SDK's own default, kept. A refused or
+#: unroutable host is not a slow one; it must fail in seconds whatever HR-342 says.
+_CONNECT_TIMEOUT_SECONDS: Final[float] = 5.0
 
 #: Loose JSON mode — the model returns a single JSON object (validated + repaired
 #: client-side). Typed once so mypy --strict accepts it against the SDK's
@@ -254,6 +258,7 @@ class ChatClient:
         self._loaded_models: LoadedModels = (
             loaded_models if loaded_models is not None else _ollama_loaded_models
         )
+        rewrite = (rules if rules is not None else get_rules()).rewrite
         if client is None:
             # NN #5 (build-enforced): never construct a content client against a
             # cloud/third-party host. Runs BEFORE the AsyncOpenAI client exists, so no
@@ -263,12 +268,21 @@ class ChatClient:
                 settings.ollama_base_url,
                 allowed_hosts=settings.allowed_inference_hosts,
             )
+            # HR-342: the read/write/pool timeout is the rulebook's, not the SDK's 600 s
+            # default; connect stays short so a refused host still fails at once. And
+            # ``max_retries=0``: ``_create`` is the ONE retry layer. The SDK's default
+            # two retries sat inside each of its attempts, so a host that accepted and
+            # then crawled cost nine full timeouts before a rewrite reported anything.
             self._client = AsyncOpenAI(
-                base_url=settings.ollama_base_url, api_key="ollama"
+                base_url=settings.ollama_base_url,
+                api_key="ollama",
+                timeout=Timeout(
+                    rewrite.request_timeout_seconds, connect=_CONNECT_TIMEOUT_SECONDS
+                ),
+                max_retries=0,
             )
         else:
             self._client = client
-        rewrite = (rules if rules is not None else get_rules()).rewrite
         # The model / temperature are a RULEBOOK decision — of the pass that
         # constructs the client. When an explicit ``model`` / ``temperature`` is given
         # they WIN (the 4.2b audit binds them to ``rules.quality.*``, HR-185/HR-186);

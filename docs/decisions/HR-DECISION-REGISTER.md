@@ -2,9 +2,9 @@
 
 > **Generated file — do not edit by hand.** Rendered from `core/src/jd_core/rules/decision_register.yaml` by `make register`. `make register-check` (and CI) fails the build if this file drifts from it.
 
-Rulebook version `jd_rules_sfu_v4+e59b1b5d62e3` · **330 decisions** (328 open · 2 ratified · 0 deferred) · 108 parameters explicitly exempted as trivial · 431 parameters on the decision surface, all accounted for.
+Rulebook version `jd_rules_sfu_v4+e59b1b5d62e3` · **331 decisions** (329 open · 2 ratified · 0 deferred) · 108 parameters explicitly exempted as trivial · 432 parameters on the decision surface, all accounted for.
 
-**Of those 330, 93 still need an HR ruling.** **2 of them are already ratified** and are shown as settled. The other 235 are recorded for the same build check but are not yours to sign: 116 shape what a reviewer sees without deciding whether a job description passes, and 119 are engineering settings. **Read *Your decisions* below and you have read the ask.**
+**Of those 331, 93 still need an HR ruling.** **2 of them are already ratified** and are shown as settled. The other 236 are recorded for the same build check but are not yours to sign: 116 shape what a reviewer sees without deciding whether a job description passes, and 120 are engineering settings. **Read *Your decisions* below and you have read the ask.**
 
 ## What this is
 
@@ -2111,6 +2111,7 @@ Model names, dimensions, timeouts, retries, text-matching patterns and search in
 | [HR-329](#hr-329) | Is a short number after a `^` in a file name a position, or a suffix? | `3` | we chose it |
 | [HR-330](#hr-330) | Should a bare number elsewhere in a file name (not at the start, not labelled) be read as a position? | `false` | we chose it |
 | [HR-341](#hr-341) | What is the smallest context window (prompt plus reasoning plus reply, in tokens) the inference host must give the chat model before a rewrite pass runs? | `32768` | we chose it |
+| [HR-342](#hr-342) | How long may one request to the writing model, during the background pass that drafts and checks job descriptions, wait for a reply before it counts as failed? | `300.0` | we chose it |
 
 #### We chose it — nobody has ratified these
 
@@ -2858,6 +2859,14 @@ We picked these because the system needed *a* value. There is no SFU precedent b
 - **Where the default came from:** we chose it
 - **Why it matters:** MEASURED 2026-11-21: the host served gpt-oss:120b at a 4,096-token context (the model's own is 131,072). A ~6k-token probe came back `prompt_tokens: 4096` — cut, with no error. A rewrite needs the prompt (~1k system plus the parse: median ~2.6k, p99 ~7–8k tokens) AND up to `max_tokens` (HR-178, 8,192; reasoning alone peaked ~5,900) in ONE window, ~16.5k at p99; 32,768 is that with headroom, as the power of two `OLLAMA_CONTEXT_LENGTH` is set to. Drafts record no token usage, so a rewrite of a truncated prompt looks normal in the Bank. Nothing checked it before: the v11 full pass sat 61 minutes on its first cluster and was stopped. Whether earlier passes ran at 4,096 is not known.
 - **If it changes:** Does NOT move `rules_version`; decides no JD's content or score, only whether a pass may start. The producer reads the loaded model's `context_length` from Ollama's `/api/ps` (loading the model with a one-token request if it is not running) before any database work and again after every checkpoint commit; a smaller window, or none readable, refuses the pass (exit 2) with the work so far committed. A full-window test prompt was tried first and dropped: on the shared host a ~33k-token probe did not finish in 15 minutes. Too high refuses a host that would have been fine; too low lets truncation through. Pinned by `test_context_window_guard.py` and the live smoke `test_the_inference_host_holds_a_full_rewrite_window`.
+
+##### HR-342 — How long may one request to the writing model, during the background pass that drafts and checks job descriptions, wait for a reply before it counts as failed?
+
+- **We ship:** `300.0`
+- **Configured in:** `rewrite.yaml` → `rewrite.request_timeout_seconds`
+- **Where the default came from:** we chose it
+- **Why it matters:** MEASURED 2026-11-21: with the model running on the host's CPU instead of its GPU, every request waited the client library's full 600 seconds, and the library quietly retried twice inside each of the client's own three attempts, so one draft could wait nine times 600 seconds. The pass produced nothing for 80 minutes and raised no error. On a healthy host (the same log: ~930 tokens/s reading the prompt, ~44 tokens/s writing) the longest request, a p99 prompt (~8k tokens, ~9 s) plus a reply that runs to the full `max_tokens` (HR-178, 8,192, ~186 s), is about 195 seconds; 300 is about 1.5 times that, with room for the model to load on the first request. The library's hidden retries are switched off with it: the client's own retry loop is the only one. Connecting stays capped at 5 seconds, so a host that refuses the connection still fails at once. The Builder's assistant keeps its own, shorter limit (HR-199); the audit and query-reading clients use this value too, and query reading is also cut short by its own limit.
+- **If it changes:** Does NOT move `rules_version`; decides no JD's content or score, only how long a stalled request is waited on. When every attempt times out, the rewrite fails: the cluster's draft is refreshed with the deterministic merge and recorded as a rewrite failure, REPLACING any prose an earlier pass wrote (the no-downgrade guard covers `--no-llm` runs only). Too low therefore throws away long but healthy rewrites; too high lets a crawling host hold the pass longer before anything is reported. Either way a pass on a CPU-bound host fails clusters rather than stalling: about three times this value per cluster (15 minutes at 300) where it was about 90 minutes. A request the client gives up on may keep running on the shared host. Pinned by `test_rewrite_client.py` (the client's timeout is the rulebook's, connect stays 5 s, and the SDK never retries) and by the live smoke `test_the_inference_host_holds_a_full_rewrite_window`.
 
 #### An earlier version of this tool chose it — also unratified
 

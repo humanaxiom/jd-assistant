@@ -36,7 +36,9 @@ pipeline** (`core/src/agents/` — application code, unrelated to Claude Code su
 | 2 | **Quality audit** (4.2b) — advisory findings on the chosen draft | `audit_quality` [quality/audit.py:101](../core/src/jd_bank/quality/audit.py#L101) | same producer run, its **own** client (`rules.quality.*`); also the audit golden | `rules.quality.model` (`gpt-oss:120b`), **schema-constrained**, `reasoning_effort: low`, **`max_tokens` 2048** (HR-187) | `jd_quality_v1` |
 | 3 | **Summary assist** (5.5) — suggest a Position Summary | `suggest_summary` [composer/assist.py:120](../core/src/jd_bank/composer/assist.py#L120) | `POST /jd-bank/compose/assist/summary`; `POST /jd-bank/ui/compose/assist` (with a timeout budget) | `rules.rewrite.model`, loose JSON | `jd_compose_summary_v1` |
 
-All three use `chat_json`: up to 3 transient retries with backoff, a 400 never retried,
+All three use `chat_json`: up to 3 attempts with backoff on a transient error, a 400
+never retried, each request bounded by `rules.rewrite.request_timeout_seconds` (HR-342,
+300 s; connect 5 s) with the SDK's own retries off (`max_retries=0`),
 then a bounded repair-nudge loop until the reply validates into the pydantic model.
 Rewrite and audit are **best-effort** — a failure falls back to the merge draft / omits
 the audit, never aborts the run. Every output is re-checked by the deterministic
