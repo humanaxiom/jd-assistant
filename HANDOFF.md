@@ -164,7 +164,7 @@ on `main` **and** on `origin/bank/v9`.
 
 **Running and deploying**
 - 🔴 **The inference host fails silently in two ways. Check both before any model pass.**
-  `curl -s http://aria-gb10-2:11434/api/ps`:
+  `curl -s http://aria-gb10.local:11434/api/ps`:
   - **`context_length` must be ≥ 32,768.** At 4,096, prompts were cut with no error. The
     producer now refuses below it (HR-341).
   - **`size_vram` must equal `size`.** `0` means the model is running on CPU. It still
@@ -254,7 +254,7 @@ A second Bank beside the live one: `deploy/README.md` § *Running a second Bank*
 | `.env` (gitignored) | `CAS_ENABLED`, `BOOTSTRAP_ADMINS` (who gets admin on first sign-in), `ALLOWED_SERVICE_ORIGINS`, `CAS_SERVICE_BASE_URL`, `FEEDBACK_EMAIL`. **Never print the values.** A fresh clone comes up CAS-off with no admin |
 | the archive | `C:\repos\hris\fixtures\SFU_JDs`, read-only and external. Pass `JD_ARCHIVE_PATH=` explicitly; the default `./archive` is empty and the runners refuse it |
 | backups | `C:\repos\jd-bank-backups\` (the 2026-11-19 pre-testing dump) and the older `C:\Users\adam\jd-bank-backups\` |
-| inference | Ollama on **`aria-gb10-2`**: every embedding and model pass. Nothing in this repo provisions it. Its context window (`OLLAMA_CONTEXT_LENGTH=32768`) and GPU placement are host settings; check `/api/ps` |
+| inference | Ollama on **`aria-gb10.local`** (LAN only, by name): every embedding and model pass. Nothing in this repo provisions it. Its context window (`OLLAMA_CONTEXT_LENGTH=32768`) and GPU placement are host settings; check `/api/ps` |
 | assistant memory | the owner's local Claude Code profile holds working notes. **Anything a successor needs is in this repo**: CLAUDE.md, this file, `docs/ORAL-HISTORY.md` and the VPFA plan's §9. Nothing else has to be recovered from it |
 
 ---
