@@ -86,6 +86,17 @@ min_context_tokens: 32768
 # The interactive assist has its own, shorter limit (interactive_timeout_seconds).
 request_timeout_seconds: 300.0
 
+# The smallest share of the chat model (size_vram / size, from Ollama's /api/ps) that
+# must sit in the host's GPU memory before a producer pass runs. HR-343.
+# MEASURED 2026-11-21: the host loaded gpt-oss:120b at size_vram 0, on CPU. It still
+# answered, so nothing failed: the v11 pass sat 80 minutes with no draft. Fully on GPU
+# the same log measured ~44 tok/s generation. With requests bounded (HR-342), a CPU host
+# no longer stalls a pass: every rewrite times out and FAILS, and a failed rewrite
+# refreshes the draft from the deterministic merge, replacing earlier prose. So the pass
+# refuses to start, and stops at the next checkpoint if the model is offloaded mid-pass.
+# 1.0 (all of it) is the only placement measured to work; a partial offload is unmeasured.
+min_vram_fraction: 1.0
+
 # How many times an INVALID-JSON / schema-mismatch response is re-requested with a terse
 # repair nudge before raising LLMOutputInvalidError. Transient network/5xx retries are
 # SEPARATE (fixed in the client, never a 400). HR-179.

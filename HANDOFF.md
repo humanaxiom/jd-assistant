@@ -43,8 +43,8 @@ that is merely out of date.
 | #223 | **Position-number search** (`61`, `00000061`, `Pos 61`) in the Library and the Builder (HR-339) |
 | #224 | Review queue: 100 per page, title filter, "N archive files" instead of raw ids, scores to one decimal |
 
-**HR register:** the next free id is **HR-343** once the HR-342 PR (the producer's chat
-request timeout) merges. HR-340 (#227) and HR-341 (#228) reached `main` with #233.
+**HR register:** the next free id is **HR-344** once the HR-342 PR (the producer's chat
+request timeout) and the HR-343 PR (the GPU placement guard, stacked on it) merge. HR-340 (#227) and HR-341 (#228) reached `main` with #233.
 Re-check before you take one:
 `grep -oE '^  - id: HR-[0-9]+' core/src/jd_core/rules/decision_register.yaml | sort -t- -k2 -n | tail -1`,
 on `main` **and** on `origin/bank/v9`.
@@ -87,11 +87,13 @@ on `main` **and** on `origin/bank/v9`.
    - **DONE in the HR-342 PR:** the chat request timeout is `rewrite.request_timeout_seconds`
      (300 s, measured) and the SDK's hidden retries are off. Worst case per cluster went
      from ~90 minutes to ~15.
-   - **NEW, found doing it, not started:** a model pass whose rewrite FAILS refreshes the
-     draft with the deterministic merge and **overwrites earlier prose**. The no-downgrade
-     guard covers `--no-llm` runs only. A pass on a CPU-bound host now fails clusters at
-     ~15 minutes each instead of stalling, so check `size_vram == size` before any pass,
-     or make the producer refuse on it the way it refuses a small window (HR-341).
+   - **DONE in the HR-343 PR:** the producer refuses a pass unless the chat model is
+     wholly in GPU memory (`rewrite.min_vram_fraction`, 1.0), before it starts and at
+     every checkpoint, exactly as it refuses a small window (HR-341).
+   - **Still open, found doing HR-342:** a model pass whose rewrite FAILS for any other
+     reason refreshes the draft with the deterministic merge and **overwrites earlier
+     prose**. The no-downgrade guard covers `--no-llm` runs only. HR-343 closes the
+     CPU-host route to it, not the rule itself.
    - **Make `make near-dup` fail when it signs nothing.** The same silent-zero class as
      the archive-path bug.
    - **Unknown, worth knowing:** whether the live Bank's drafts were written while the host
@@ -174,8 +176,8 @@ on `main` **and** on `origin/bank/v9`.
     producer now refuses below it (HR-341).
   - **`size_vram` must equal `size`.** `0` means the model is running on CPU. It still
     answers, but every rewrite then times out (HR-342, 300 s, three attempts), fails,
-    and **replaces that cluster's earlier prose with the deterministic merge**. Nothing
-    refuses the pass on it yet (item 4).
+    and **replaces that cluster's earlier prose with the deterministic merge**. The
+    producer refuses a pass on it, before it starts and at every checkpoint (HR-343).
 
   If no model is loaded, the list is empty; one tiny request loads it. **Never "test" the
   host with big prompts.** It is shared, slow requests keep running after you abandon them,

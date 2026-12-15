@@ -2119,7 +2119,7 @@ async def test_the_inference_host_holds_a_full_rewrite_window() -> None:
     prompt with no error. This is the same check the producer runs before a pass (the
     loaded model's ``context_length`` from Ollama's ``/api/ps``), made against the REAL
     host through the REAL client (egress guard included), so smoke is red while the
-    host would truncate a rewrite."""
+    host would truncate a rewrite. HR-343: the same check for GPU placement."""
     from src.jd_bank.llm.client import ChatClient
     from src.jd_core.rules import get_rules
 
@@ -2137,12 +2137,15 @@ async def test_the_inference_host_holds_a_full_rewrite_window() -> None:
     assert sdk.max_retries == 0
     try:
         window = await client.assert_context_window(rules.rewrite.min_context_tokens)
+        # HR-343: and it is on the GPU. On 2026-11-21 it answered from the CPU, so
+        # every rewrite would now time out, fail, and replace earlier prose.
+        on_gpu = await client.assert_on_gpu(rules.rewrite.min_vram_fraction)
     finally:
         await client.close()
     bound = rules.rewrite.request_timeout_seconds
     print(
-        f"\n  {client.model}: served with a {window}-token context window; "
-        f"requests bounded at {bound:g} s, no SDK retries"
+        f"\n  {client.model}: served with a {window}-token context window, "
+        f"{on_gpu:.0%} in GPU memory; requests bounded at {bound:g} s, no SDK retries"
     )
 
 

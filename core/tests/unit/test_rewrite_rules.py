@@ -35,6 +35,7 @@ _KNOBS = (
     "max_retries",
     "min_context_tokens",
     "request_timeout_seconds",
+    "min_vram_fraction",
     "prompt_version",
     "anti_fabrication_enabled",
     "skill_grounding_policy",

@@ -10617,6 +10617,36 @@ decisions:
       `test_the_inference_host_holds_a_full_rewrite_window`.
     status: open
 
+  - id: HR-343
+    question: >-
+      How much of the writing model must be loaded on the inference host's graphics card,
+      rather than its ordinary processor, before the background drafting pass may start?
+    config:
+      file: rewrite.yaml
+      path: rewrite.min_vram_fraction
+    current_default: 1.0
+    provenance: our_invention
+    tier: technical
+    why_it_matters: >-
+      MEASURED 2026-11-21: the host loaded gpt-oss:120b entirely on its processor
+      (`size_vram: 0`). It still answered, only far too slowly, so nothing reported a
+      fault and the v11 pass produced nothing for 80 minutes. Fully on the graphics card
+      the same log measured ~44 tokens/s. Since HR-342 a slow request gives up instead of
+      waiting, so a pass on such a host would no longer stall: every rewrite would fail,
+      and a failed rewrite refreshes the draft from the deterministic merge, replacing
+      prose an earlier pass wrote. The pass therefore checks, before any database work
+      and again after every checkpoint commit, that at least this share of the model
+      (`size_vram / size` from Ollama's `/api/ps`, a metadata call) is on the graphics
+      card. 1.0, all of it, is the only placement measured to work.
+    impact_if_changed: >-
+      Does NOT move `rules_version`; decides no JD's content or score, only whether a pass
+      may start or continue. Lower admits a model partly on the processor, which is
+      unmeasured and may fail rewrites wholesale as above. A share that cannot be read
+      refuses the pass, as an unreadable context window does (HR-341). Refusal is exit 2
+      with the work so far committed. Pinned by `test_gpu_placement_guard.py` and the
+      live smoke `test_the_inference_host_holds_a_full_rewrite_window`.
+    status: open
+
 trivial:
   # ── The APSA export form (Track J4): HR's own wording, pinned by HR-258. ──
   - config: {file: apsa_form.yaml, path: apsa_form.banner}

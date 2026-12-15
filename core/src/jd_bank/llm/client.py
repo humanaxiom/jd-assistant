@@ -179,7 +179,43 @@ class LLMOutputInvalidError(RuntimeError):
         self.problems: tuple[str, ...] = tuple(problems)
 
 
-class ContextWindowTooSmallError(RuntimeError):
+class InferenceHostUnfitError(RuntimeError):
+    """The inference host is up but not fit for a producer pass. The producer refuses
+    the pass on any of these (exit 2), with the work so far committed."""
+
+
+class ModelNotOnGpuError(InferenceHostUnfitError):
+    """Too little of the chat model sits in the host's GPU memory (HR-343).
+
+    ``fraction`` is ``size_vram / size`` for the LOADED model from Ollama's
+    ``/api/ps``, or ``None`` when either size could not be read. On 2026-11-21 the
+    model was loaded at ``size_vram: 0``: it answered, slowly enough that every request
+    timed out, and nothing reported a fault."""
+
+    def __init__(
+        self, *, model: str, fraction: float | None, required_fraction: float
+    ) -> None:
+        self.model = model
+        self.fraction = fraction
+        self.required_fraction = required_fraction
+        if fraction is None:
+            what = (
+                f"did not report how much of {model} is in GPU memory, so running on "
+                f"the CPU cannot be ruled out"
+            )
+        else:
+            what = f"holds {fraction:.0%} of {model} in GPU memory"
+        super().__init__(
+            f"the inference host {what}. A pass needs at least "
+            f"{required_fraction:.0%} (rewrite.min_vram_fraction, HR-343): on the CPU "
+            f"every rewrite times out (HR-342), fails, and replaces the cluster's "
+            f"earlier prose with the deterministic merge. Free the GPU on the host and "
+            f"reload the model (`ollama stop {model}`, then re-run). Nothing was "
+            f"written after the last checkpoint."
+        )
+
+
+class ContextWindowTooSmallError(InferenceHostUnfitError):
     """The inference host serves the chat model with too small a window (HR-341).
 
     ``window_tokens`` is the ``context_length`` Ollama reports for the LOADED model
@@ -313,12 +349,49 @@ class ChatClient:
         """The model id this client sends — what a window check is a check OF."""
         return self._model
 
-    async def _window_of_loaded_model(self) -> int | None:
+    async def _entry_of_loaded_model(self) -> Mapping[str, Any] | None:
         for entry in await self._loaded_models():
             if self._model in (entry.get("name"), entry.get("model")):
-                window = entry.get("context_length")
-                return window if isinstance(window, int) else None
+                return entry
         return None
+
+    async def _loaded_entry(self) -> Mapping[str, Any] | None:
+        """This model's ``/api/ps`` entry, loading the model with ONE token first if
+        it is not running (a server only reports a running model)."""
+        entry = await self._entry_of_loaded_model()
+        if entry is None:
+            await self._create(
+                [{"role": "user", "content": "Reply with {}."}], 1, _JSON_OBJECT
+            )
+            entry = await self._entry_of_loaded_model()
+        return entry
+
+    async def assert_on_gpu(self, minimum_fraction: float) -> float:
+        """Prove at least ``minimum_fraction`` of this model sits in the host's GPU
+        memory (HR-343), and return the share (``size_vram / size`` from ``/api/ps``).
+
+        Metadata, not inference, like :meth:`assert_context_window`. Raises
+        :class:`ModelNotOnGpuError` when the share is smaller, or when either size is
+        missing, zero, or not a whole number: assuming the GPU is what cost the v11
+        pass 80 minutes on 2026-11-21."""
+        entry = await self._loaded_entry()
+        fraction: float | None = None
+        if entry is not None:
+            size, vram = entry.get("size"), entry.get("size_vram")
+            if (
+                type(size) is int
+                and type(vram) is int
+                and size > 0
+                and 0 <= vram <= size
+            ):
+                fraction = vram / size
+        if fraction is None or fraction < minimum_fraction:
+            raise ModelNotOnGpuError(
+                model=self._model,
+                fraction=fraction,
+                required_fraction=minimum_fraction,
+            )
+        return fraction
 
     async def assert_context_window(self, minimum_tokens: int) -> int:
         """Prove the host serves this model with at least ``minimum_tokens`` of context
@@ -335,12 +408,9 @@ class ChatClient:
         host, which processes prompts slowly. Repeated at every checkpoint, it would
         have cost the pass, and everyone else on the host, far more than it protected.
         """
-        window = await self._window_of_loaded_model()
-        if window is None:
-            await self._create(
-                [{"role": "user", "content": "Reply with {}."}], 1, _JSON_OBJECT
-            )
-            window = await self._window_of_loaded_model()
+        entry = await self._loaded_entry()
+        raw = entry.get("context_length") if entry is not None else None
+        window = raw if isinstance(raw, int) else None
         if window is None or window < minimum_tokens:
             raise ContextWindowTooSmallError(
                 model=self._model, window_tokens=window, required_tokens=minimum_tokens
